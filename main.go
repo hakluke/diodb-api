@@ -1,15 +1,23 @@
 package main
 
 import (
-	"fmt"
+	"io"
 	"io/ioutil"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 )
 
 // This will store all of the dioDB data in memory, updated reguarly
-var cache string
+var cache atomic.Value // stores string
+
+func cachedData() string {
+	if v := cache.Load(); v != nil {
+		return v.(string)
+	}
+	return ""
+}
 
 func updateCache() {
 	url := "https://raw.githubusercontent.com/disclose/diodb/master/program-list/program-list.json"
@@ -26,12 +34,12 @@ func updateCache() {
 	}
 
 	// Update the cache
-	cache = string(body)
+	cache.Store(string(body))
 }
 
 func serveData(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	fmt.Fprintf(w, cache)
+	io.WriteString(w, cachedData())
 }
 
 func main() {
